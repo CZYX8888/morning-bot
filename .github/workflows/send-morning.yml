@@ -1,0 +1,66 @@
+name: 🌅 每日早安机器人
+
+on:
+  schedule:
+    # 每天 UTC 23:00 = 北京时间次日 7:00
+    - cron: '0 23 * * *'
+  workflow_dispatch:  # 允许手动触发测试
+
+jobs:
+  send-morning-greeting:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🛎️ Checkout 代码
+        uses: actions/checkout@v4
+
+      - name: 🐍 设置 Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: 📥 安装依赖
+        run: |
+          pip install requests
+
+      - name: 💌 发送早安消息
+        env:
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+        run: |
+          import os
+          import json
+          import random
+          from datetime import datetime, date
+          import requests
+
+          # 设置正式启用日期
+          START_DATE = date(2025, 12, 17)
+          today = date.today()
+
+          if today < START_DATE:
+              print(f"📅 今日 {today} 尚未到启用日期 {START_DATE}，跳过发送。")
+              exit(0)
+
+          # 读取早安文案
+          with open('greetings.json', 'r', encoding='utf-8') as f:
+              greetings = json.load(f)
+
+          # 随机选一条 + 替换日期
+          greeting = random.choice(greetings)
+          message = greeting.replace('{date}', today.strftime('%Y年%m月%d日'))
+
+          # 构造企业微信消息
+          payload = {
+              "msgtype": "text",
+              "text": {
+                  "content": message
+              }
+          }
+
+          # 发送请求
+          webhook_url = os.getenv('WEBHOOK_URL')
+          if not webhook_url:
+              raise ValueError("❌ 未设置 WEBHOOK_URL 密钥！")
+
+          response = requests.post(webhook_url, json=payload)
+          print("✅ 发送结果:", response.text)
+        shell: python
